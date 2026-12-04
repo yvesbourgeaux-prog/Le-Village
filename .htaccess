@@ -9,6 +9,8 @@ RewriteRule ^ https://legrimaldibylevillage.com%{REQUEST_URI} [R=301,L,NE]
 RewriteRule ^lhotel-le-grimaldi(?:\.html)?/?$ /hotel-cagnes-sur-mer-le-grimaldi [R=301,L]
 # Move the brunch press release to the canonical event page, including localized URLs.
 RewriteRule ^((?:en|sv|da|nl|de|it|es|ja|zh-CN|nb|ru|pl)/)?brunch-musical-cagnes-sur-mer(?:\.html)?/?$ /$1brunch-musical-cagnes-sur-mer-restaurant-le-village [R=301,L,NE]
+# Preserve search traffic from the retired Christmas landing page.
+RewriteRule ^noel-2026-cagnes-sur-mer-haut-de-cagnes(?:\.html)?/?$ /noel-haut-de-cagnes-restaurant-le-village [R=301,L,NE]
 # Private reservation prototype (password protected, noindex headers in PHP).
 RewriteRule ^demo-reservation/?$ demo-reservation.php [L]
 RewriteRule ^demo-hotel/?$ demo-hotel.php [L]
