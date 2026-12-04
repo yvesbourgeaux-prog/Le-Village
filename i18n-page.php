@@ -13,7 +13,19 @@ $file = __DIR__ . '/i18n/pages/' . $lang . '.json.gz';
 if (!is_file($file)) { http_response_code(503); exit('Temporarily unavailable'); }
 $data = json_decode(gzdecode(file_get_contents($file)), true);
 if (!is_array($data)) { http_response_code(503); exit('Temporarily unavailable'); }
-if (!isset($data[$slug])) { http_response_code(404); $slug = '404'; }
+// Normalize known localized page aliases without redirecting missing pages.
+if (!isset($data[$slug]) || $slug === '404') {
+    http_response_code(404);
+    $slug = '404';
+} else {
+    $canonicalPath = '/' . $lang . '/' . $slug;
+    $requestPath = (string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+    if ($requestPath !== $canonicalPath && preg_match('~^/[a-zA-Z-]+/(?:[a-z0-9-]+)?$~D', $canonicalPath) && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) {
+        $query = $_SERVER['QUERY_STRING'] ?? '';
+        header('Location: ' . $canonicalPath . ($query !== '' ? '?' . $query : ''), true, 301);
+        exit;
+    }
+}
 header('Content-Type: text/html; charset=UTF-8');
 header('Content-Language: ' . $lang);
 header('Cache-Control: public, max-age=300');
