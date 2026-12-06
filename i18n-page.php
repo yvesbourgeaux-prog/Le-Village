@@ -13,19 +13,13 @@ $file = __DIR__ . '/i18n/pages/' . $lang . '.json.gz';
 if (!is_file($file)) { http_response_code(503); exit('Temporarily unavailable'); }
 $data = json_decode(gzdecode(file_get_contents($file)), true);
 if (!is_array($data)) { http_response_code(503); exit('Temporarily unavailable'); }
-// Normalize known localized page aliases without redirecting missing pages.
-if (!isset($data[$slug]) || $slug === '404') {
-    http_response_code(404);
-    $slug = '404';
-} else {
-    $canonicalPath = '/' . $lang . '/' . $slug;
-    $requestPath = (string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
-    if ($requestPath !== $canonicalPath && preg_match('~^/[a-zA-Z-]+/(?:[a-z0-9-]+)?$~D', $canonicalPath) && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) {
-        $query = $_SERVER['QUERY_STRING'] ?? '';
-        header('Location: ' . $canonicalPath . ($query !== '' ? '?' . $query : ''), true, 301);
-        exit;
-    }
+// Supplemental Christmas pages preserve all unrelated prepared translations.
+$christmasPack = __DIR__ . '/i18n/pages/christmas-2026-' . $lang . '.json.gz';
+if (is_file($christmasPack)) {
+    $christmasPages = json_decode(gzdecode(file_get_contents($christmasPack)), true);
+    if (is_array($christmasPages)) $data = array_replace($data, $christmasPages);
 }
+if (!isset($data[$slug])) { http_response_code(404); $slug = '404'; }
 header('Content-Type: text/html; charset=UTF-8');
 header('Content-Language: ' . $lang);
 header('Cache-Control: public, max-age=300');
@@ -58,6 +52,15 @@ if ($slug === '') {
         if (!is_array($data) || !isset($data['@graph']) || !is_array($data['@graph'])) return $match[0];
         $changed = false;
         foreach ($data['@graph'] as &$entity) {
+            // Keep the shared restaurant entity consistent with the restaurant page.
+            if (($entity['@type'] ?? '') === 'Restaurant') {
+                $entity['openingHoursSpecification'] = [[
+                    '@type' => 'OpeningHoursSpecification',
+                    'dayOfWeek' => ['Monday','Wednesday','Thursday','Friday','Saturday','Sunday'],
+                    'opens' => '09:00', 'closes' => '21:15'
+                ]];
+                $changed = true;
+            }
             if (($entity['@type'] ?? '') === 'Hotel' && ($entity['address']['streetAddress'] ?? '') === '4 Place du Château') {
                 $entity['address']['streetAddress'] = '6 Place du Château';
                 $changed = true;
@@ -126,6 +129,26 @@ if ($slug === '' || $slug === 'le-village-restaurant-haut-de-cagnes-sur-mer') {
     $assets = '<link rel="stylesheet" href="/assets/css/automne-popup.css?v=20261027-style2"/>'
         . '<script defer src="/assets/js/automne-popup.js?v=20261027-style2"></script>';
     $document = str_replace('</head>', $assets . '</head>', $document);
+}
+
+// Add the December news card without freezing the rest of each translated page.
+if (in_array($slug, ['', 'le-village-restaurant-haut-de-cagnes-sur-mer', 'hotel-cagnes-sur-mer-le-grimaldi', 'blog-list'], true)
+    && !str_contains($document, 'data-christmas-day-card')) {
+    $cardFile = __DIR__ . '/i18n/christmas-2026-cards.json';
+    $cards = is_file($cardFile) ? json_decode(file_get_contents($cardFile), true) : null;
+    $kind = $slug === 'blog-list' ? 'grid' : 'carousel';
+    $card = is_array($cards) ? ($cards[$lang][$kind] ?? '') : '';
+    $pattern = $kind === 'grid' ? '~(<div\b[^>]*\bclass="article-grid"[^>]*>)~i' : '~(<div\b[^>]*\bid="blog-track"[^>]*>)~i';
+    if ($card !== '') $document = preg_replace_callback($pattern, static fn($match) => $match[1] . $card, $document, 1);
+}
+
+// Home contact hours use the same reviewed translations as the restaurant page.
+// Keep every element/class intact and preserve the December article cards above.
+if ($slug === '') {
+    $hoursLabels = ["fr" => ["Ouvert tous les jours sauf le mardi","09h00 — 21h15"],"en" => ["Open every day except Tuesday","9:00 AM — 9:15 PM"],"sv" => ["Öppet alla dagar utom tisdag","09:00 — 21:15"],"da" => ["Åbent alle dage undtagen tirsdag","09:00 — 21:15"],"nl" => ["Elke dag open behalve dinsdag","09:00 — 21:15"],"de" => ["Täglich geöffnet außer dienstags","09:00 — 21:15"],"it" => ["Aperto tutti i giorni tranne il martedì","09:00 — 21:15"],"es" => ["Abierto todos los días excepto los martes","09:00 — 21:15"],"ja" => ["火曜日定休","09:00 — 21:15"],"zh-CN" => ["周二休息，其余每天营业","09:00 — 21:15"],"nb" => ["Åpent hver dag unntatt tirsdag","09:00 — 21:15"],"ru" => ["Открыто каждый день, кроме вторника","09:00 — 21:15"],"pl" => ["Otwarte codziennie z wyjątkiem wtorków","09:00 — 21:15"]];
+    [$daysLabel, $timeLabel] = $hoursLabels[$lang];
+    $document = preg_replace_callback('~(<p\b[^>]*data-i18n=[^>]*4ef46ba7ce79b63e[^>]*>\s*)[^<]*(<br\s*/?>)~u', static fn($m) => $m[1] . htmlspecialchars($daysLabel, ENT_QUOTES, 'UTF-8') . $m[2], $document);
+    $document = preg_replace_callback('~(<span\b[^>]*data-i18n=[^>]*ed6fda53948bc7bb[^>]*>)[^<]*(</span>)~u', static fn($m) => str_replace('ed6fda53948bc7bb', '1bc004aa7d39b017', $m[1]) . htmlspecialchars($timeLabel, ENT_QUOTES, 'UTF-8') . $m[2], $document);
 }
 echo preg_replace('~/assets/css/navigation\.css\?v=[^"\s<>]*~', '/assets/css/navigation.css?v=20261003-mobile-video1', $document);
 
