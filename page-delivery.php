@@ -32,5 +32,6 @@ function lvPageDelivery(string $document, string $lang, string $slug): string {
     if (!str_contains($document, '/assets/js/seasonal-logo.js')) {
         $document = str_replace('</head>', '<script data-lv-seasonal-logo-loader src="/assets/js/seasonal-logo.js?v=20261024-normal"></script>' . '</head>', $document);
     }
-    return $document;
+    require_once __DIR__ . '/restaurant-local-delivery.php';
+    return lvRestaurantLocalContent($document, $lang, $slug);
 }

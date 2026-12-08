@@ -30,6 +30,9 @@ def footer(lang, slug):
 
 def build(manifest, base):
     catalog = json.loads((ROOT / 'tools/i18n/catalogue.json').read_text())
+    restaurant_copy = json.loads((ROOT / 'tools/restaurant-local-content.json').read_text())
+    for index, original in enumerate(restaurant_copy['fr']):
+        catalog[original] = {lang: texts[index] for lang, texts in restaurant_copy.items() if lang != 'fr'}
     # Dedicated article copy also belongs to the regular rebuild pipeline.
     exhibition_catalog = ROOT / 'tools/i18n/exposition-80-ans.json'
     if exhibition_catalog.exists():
